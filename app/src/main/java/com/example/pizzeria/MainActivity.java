@@ -1,58 +1,215 @@
 package com.example.pizzeria;
-
+import android.content.Intent;
+import android.content.res.Configuration;
 import android.os.Bundle;
+import android.view.View;
+import android.widget.AdapterView;
+import android.widget.ArrayAdapter;
 import android.widget.Button;
-import android.widget.TextView;
+import android.widget.CheckBox;
+import android.widget.EditText;
+import android.widget.RadioGroup;
+import android.widget.Spinner;
 
 import androidx.appcompat.app.AppCompatActivity;
 
-import java.text.NumberFormat;
-import java.util.Locale;
+public class MainActivity extends AppCompatActivity {
 
-public class SummaryActivity extends AppCompatActivity {
+    private RadioGroup grupaRozmiaru;
+    private Spinner listaRozmiaru;
+    private CheckBox poleGrubeCiasto;
+    private EditText poleLiczbySztuk;
+    private Button przyciskPodsumowania;
 
-    private TextView tekstRozmiar;
-    private TextView tekstCiasto;
-    private TextView tekstLiczbaSztuk;
-    private TextView tekstSuma;
-    private Button przyciskPowrot;
+    private final String[] rozmiary = {
+            "Mała 25 zł",
+            "Średnia 35 zł",
+            "Duża 45 zł"
+    };
+
+    private int wybranyRozmiar = 1;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        setContentView(R.layout.activity_summary);
+        setContentView(R.layout.activity_main);
 
-        tekstRozmiar = findViewById(R.id.tekstRozmiar);
-        tekstCiasto = findViewById(R.id.tekstCiasto);
-        tekstLiczbaSztuk = findViewById(R.id.tekstLiczbaSztuk);
-        tekstSuma = findViewById(R.id.tekstSuma);
-        przyciskPowrot = findViewById(R.id.przyciskPowrot);
+        grupaRozmiaru = findViewById(R.id.grupaRozmiaru);
+        listaRozmiaru = findViewById(R.id.listaRozmiaru);
+        poleGrubeCiasto = findViewById(R.id.poleGrubeCiasto);
+        poleLiczbySztuk = findViewById(R.id.poleLiczbySztuk);
+        przyciskPodsumowania = findViewById(R.id.przyciskPodsumowania);
 
-        String rozmiar = getIntent().getStringExtra("rozmiar");
-        int cena = getIntent().getIntExtra("cena", 35);
-        boolean grubeCiasto = getIntent().getBooleanExtra("grubeCiasto", false);
-        int liczbaSztuk = getIntent().getIntExtra("liczbaSztuk", 1);
+        ArrayAdapter<String> adapter = new ArrayAdapter<>(
+                this,
+                android.R.layout.simple_spinner_item,
+                rozmiary
+        );
 
-        if (rozmiar == null) {
-            rozmiar = "Średnia";
+        adapter.setDropDownViewResource(
+                android.R.layout.simple_spinner_dropdown_item
+        );
+
+        listaRozmiaru.setAdapter(adapter);
+
+        if (savedInstanceState != null) {
+            wybranyRozmiar = savedInstanceState.getInt(
+                    "wybranyRozmiar", 1
+            );
+
+            poleGrubeCiasto.setChecked(
+                    savedInstanceState.getBoolean("grubeCiasto", false)
+            );
+
+            poleLiczbySztuk.setText(
+                    savedInstanceState.getString("liczbaSztuk", "1")
+            );
         }
 
-        tekstRozmiar.setText("Rozmiar: " + rozmiar);
-        tekstCiasto.setText("Ciasto: " + (grubeCiasto ? "Grube" : "Cienkie"));
-        tekstLiczbaSztuk.setText("Liczba sztuk: " + liczbaSztuk);
+        ustawWyborRozmiaru();
 
-        int doplataZaCiasto = grubeCiasto ? 5 : 0;
-        double suma = (cena + doplataZaCiasto) * liczbaSztuk;
+        przyciskPodsumowania.setOnClickListener(
+                v -> otworzPodsumowanie()
+        );
+    }
 
-        NumberFormat formatCeny =
-                NumberFormat.getNumberInstance(Locale.forLanguageTag("pl-PL"));
+    private void ustawWyborRozmiaru() {
+        int orientacja = getResources()
+                .getConfiguration().orientation;
 
-        formatCeny.setMinimumFractionDigits(2);
-        formatCeny.setMaximumFractionDigits(2);
+        if (orientacja == Configuration.ORIENTATION_LANDSCAPE) {
 
-        String sformatowanaSuma = formatCeny.format(suma);
-        tekstSuma.setText("Razem: " + sformatowanaSuma + " PLN");
+            // Ekran poziomy: lista rozwijana
+            grupaRozmiaru.setVisibility(View.GONE);
+            listaRozmiaru.setVisibility(View.VISIBLE);
 
-        przyciskPowrot.setOnClickListener(v -> finish());
+            listaRozmiaru.setSelection(wybranyRozmiar);
+
+            listaRozmiaru.setOnItemSelectedListener(
+                    new AdapterView.OnItemSelectedListener() {
+                        @Override
+                        public void onItemSelected(
+                                AdapterView<?> rodzic,
+                                View widok,
+                                int pozycja,
+                                long id) {
+
+                            wybranyRozmiar = pozycja;
+                        }
+
+                        @Override
+                        public void onNothingSelected(
+                                AdapterView<?> rodzic) {
+                        }
+                    }
+            );
+
+        } else {
+
+            // Ekran pionowy: przyciski RadioButton
+            listaRozmiaru.setVisibility(View.GONE);
+            grupaRozmiaru.setVisibility(View.VISIBLE);
+
+            int[] identyfikatory = {
+                    R.id.radioMala,
+                    R.id.radioSrednia,
+                    R.id.radioDuza
+            };
+
+            grupaRozmiaru.setOnCheckedChangeListener(null);
+            grupaRozmiaru.check(identyfikatory[wybranyRozmiar]);
+
+            grupaRozmiaru.setOnCheckedChangeListener(
+                    (grupa, zaznaczonyId) -> {
+                        if (zaznaczonyId == R.id.radioMala) {
+                            wybranyRozmiar = 0;
+                        } else if (zaznaczonyId == R.id.radioSrednia) {
+                            wybranyRozmiar = 1;
+                        } else if (zaznaczonyId == R.id.radioDuza) {
+                            wybranyRozmiar = 2;
+                        }
+                    }
+            );
+        }
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle stan) {
+        super.onSaveInstanceState(stan);
+
+        stan.putInt("wybranyRozmiar", wybranyRozmiar);
+
+        stan.putBoolean(
+                "grubeCiasto",
+                poleGrubeCiasto.isChecked()
+        );
+
+        stan.putString(
+                "liczbaSztuk",
+                poleLiczbySztuk.getText().toString()
+        );
+    }
+
+    private void otworzPodsumowanie() {
+        String tekstLiczbySztuk = poleLiczbySztuk
+                .getText().toString().trim();
+
+        if (tekstLiczbySztuk.isEmpty()) {
+            poleLiczbySztuk.setError("Podaj liczbę sztuk");
+            poleLiczbySztuk.requestFocus();
+            return;
+        }
+
+        int liczbaSztuk;
+
+        try {
+            liczbaSztuk = Integer.parseInt(tekstLiczbySztuk);
+        } catch (NumberFormatException e) {
+            poleLiczbySztuk.setError("Podaj poprawną liczbę");
+            poleLiczbySztuk.requestFocus();
+            return;
+        }
+
+        if (liczbaSztuk < 1 || liczbaSztuk > 9999) {
+            poleLiczbySztuk.setError(
+                    "Liczba sztuk musi wynosić od 1 do 9999"
+            );
+            poleLiczbySztuk.requestFocus();
+            return;
+        }
+
+        String rozmiar;
+        int cena;
+
+        switch (wybranyRozmiar) {
+            case 0:
+                rozmiar = "Mała";
+                cena = 25;
+                break;
+
+            case 2:
+                rozmiar = "Duża";
+                cena = 45;
+                break;
+
+            default:
+                rozmiar = "Średnia";
+                cena = 35;
+                break;
+        }
+
+        boolean grubeCiasto = poleGrubeCiasto.isChecked();
+
+        Intent zamiar = new Intent(
+                MainActivity.this,
+                SummaryActivity.class
+        );
+
+        zamiar.putExtra("rozmiar", rozmiar);
+        zamiar.putExtra("cena", cena);
+        zamiar.putExtra("grubeCiasto", grubeCiasto);
+        zamiar.putExtra("liczbaSztuk", liczbaSztuk);
+
+        startActivity(zamiar);
     }
 }
